@@ -37,6 +37,9 @@ object RepositoryModule {
 
     @Provides
     @Singleton
-    fun provideUserProgressRepository(dao: com.pylearn.app.data.dao.UserProgressDao): UserProgressRepository =
-        UserProgressRepository(dao)
+    fun provideUserProgressRepository(
+        dao: com.pylearn.app.data.dao.UserProgressDao,
+        lessonDao: com.pylearn.app.data.dao.LessonDao
+    ): UserProgressRepository =
+        UserProgressRepository(dao, lessonDao)
 }

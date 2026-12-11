@@ -37,6 +37,14 @@ class DataInitializer @Inject constructor(
             if (topicDao.count() == 0) {
                 database.withTransaction { insertSampleData() }
             }
+            // Второй блок курса добавляется отдельно, чтобы он появлялся и у тех, у кого база уже создана
+            if (lessonDao.count() < ExtraContent.TOTAL_LESSONS) {
+                database.withTransaction {
+                    lessonDao.insertAllLessons(ExtraContent.lessons)
+                    exerciseDao.insertAllExercises(ExtraContent.exercises)
+                    testQuestionDao.insertAllQuestions(ExtraContent.questions)
+                }
+            }
             if (userProgressDao.getProgressOnce(1) == null) {
                 userProgressDao.insertProgress(UserProgress(userId = 1))
             }

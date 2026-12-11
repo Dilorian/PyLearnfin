@@ -3,16 +3,22 @@ package com.pylearn.app.ui.main
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.pylearn.app.assistant.AssistantScreen
+import com.pylearn.app.ui.components.AchievementBannerHost
 import com.pylearn.app.ui.exercise.ExerciseScreen
 import com.pylearn.app.ui.lesson.LessonScreen
 import com.pylearn.app.ui.lessons.LessonsScreen
@@ -32,7 +38,14 @@ class MainActivity : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    PyLearnApp()
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        PyLearnApp()
+                        AchievementBannerHost(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
         }
@@ -47,6 +60,7 @@ private object Routes {
     const val TEST = "test/{topicId}"
     const val RESULTS = "results/{lessonId}/{topicId}"
     const val PROFILE = "profile"
+    const val ASSISTANT = "assistant"
 }
 
 @Composable
@@ -62,7 +76,8 @@ fun PyLearnApp() {
                     navController.navigate("lessons/$topicId")
                     navController.navigate("lesson/$lessonId")
                 },
-                onProfileClick = { navController.navigate(Routes.PROFILE) }
+                onProfileClick = { navController.navigate(Routes.PROFILE) },
+                onAssistantClick = { navController.navigate(Routes.ASSISTANT) }
             )
         }
 
@@ -129,6 +144,10 @@ fun PyLearnApp() {
                 },
                 onBackToTopics = { navController.popBackStack(Routes.MAIN, inclusive = false) }
             )
+        }
+
+        composable(Routes.ASSISTANT) {
+            AssistantScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Routes.PROFILE) {

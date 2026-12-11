@@ -1,6 +1,22 @@
 package com.pylearn.app.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import com.pylearn.app.ui.components.icon
+import com.pylearn.app.ui.theme.Line
+import com.pylearn.app.ui.theme.PaperWhite
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,6 +99,21 @@ fun ProfileScreen(
                 StatVariable("exercises", uiState.completedExercises)
             }
 
+            // Достижения
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val earned = uiState.achievements.count { it.earned }
+                Text(
+                    text = "Достижения",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    text = "Открыто $earned из ${uiState.achievements.size}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                AchievementGrid(uiState.achievements)
+            }
+
             Column {
                 Text(
                     text = "Тесты по темам",
@@ -96,6 +127,63 @@ fun ProfileScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AchievementGrid(items: List<ProfileViewModel.AchievementItem>) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                row.forEach { item ->
+                    AchievementCard(item, Modifier.weight(1f).fillMaxHeight())
+                }
+                if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AchievementCard(item: ProfileViewModel.AchievementItem, modifier: Modifier = Modifier) {
+    val shape = MaterialTheme.shapes.medium
+    val earned = item.earned
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(if (earned) PaperWhite else Color.Transparent)
+            .border(if (earned) 1.5.dp else 1.dp, if (earned) Marker else Line, shape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(if (earned) Marker else Line, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (earned) item.achievement.icon() else Icons.Default.Lock,
+                contentDescription = if (earned) "Получено" else "Закрыто",
+                tint = if (earned) Ink else InkSoft,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Text(
+            text = item.achievement.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (earned) Ink else InkSoft
+        )
+        Text(
+            text = item.achievement.description,
+            style = MaterialTheme.typography.bodySmall,
+            color = InkSoft
+        )
     }
 }
 

@@ -39,6 +39,9 @@ interface UserProgressDao {
     @Query("UPDATE user_progress SET unlockedTopics = :topics WHERE userId = :userId")
     suspend fun updateUnlockedTopics(userId: Int, topics: String)
 
+    @Query("UPDATE user_progress SET achievements = :achievements WHERE userId = :userId")
+    suspend fun updateAchievements(userId: Int, achievements: String)
+
     @Query("DELETE FROM user_progress")
     suspend fun deleteAll()
 }

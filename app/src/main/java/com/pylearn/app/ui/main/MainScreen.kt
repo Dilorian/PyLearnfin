@@ -50,6 +50,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.pylearn.app.assistant.FirstRunTips
+import com.pylearn.app.assistant.rememberOnboardingPrefs
+import com.pylearn.app.ui.components.AppProgressBar
 import com.pylearn.app.ui.components.CodeTextStyle
 import com.pylearn.app.ui.theme.CodePrompt
 import com.pylearn.app.ui.theme.CodeText
@@ -66,9 +69,13 @@ fun MainScreen(
     onTopicClick: (Int) -> Unit,
     onContinue: (topicId: Int, lessonId: Int) -> Unit,
     onProfileClick: () -> Unit,
+    onAssistantClick: () -> Unit,
     viewModel: MainViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    // Приветственный тур: только при первом запуске
+    FirstRunTips(prefs = rememberOnboardingPrefs())
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -81,6 +88,7 @@ fun MainScreen(
                 onProfileClick = onProfileClick
             )
         }
+        item { AssistantCard(onClick = onAssistantClick) }
         item {
             Text(
                 text = "Курс",
@@ -107,6 +115,32 @@ fun MainScreen(
                 onClick = { if (item.isUnlocked) onTopicClick(item.topic.id) }
             )
         }
+    }
+}
+
+/** Вход в офлайн-помощника. */
+@Composable
+private fun AssistantCard(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 20.dp)
+            .padding(top = 20.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(PyBlueSoft)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = "Помощник Python", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = "Объяснит тему или ошибку. Работает без интернета.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = PyBlue)
     }
 }
 
@@ -158,6 +192,24 @@ private fun HomeHeader(
                 name = "done",
                 value = "$lessons/${uiState.lessonsTotal}",
                 modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (uiState.lessonsTotal > 0) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = ">>> course", style = CodeTextStyle.copy(color = CodePrompt))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "${uiState.lessonsDone * 100 / uiState.lessonsTotal}%",
+                    style = CodeTextStyle.copy(color = CodeText)
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            AppProgressBar(
+                fraction = uiState.lessonsDone / uiState.lessonsTotal.toFloat(),
+                color = Marker,
+                trackColor = Color.White.copy(alpha = 0.15f)
             )
         }
 

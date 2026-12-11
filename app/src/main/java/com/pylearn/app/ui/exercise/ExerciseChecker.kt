@@ -6,35 +6,51 @@ import com.pylearn.app.data.entity.optionList
 
 data class CheckResult(
     val isCorrect: Boolean,
-    val message: String
+    val message: String,
+    val needsInput: Boolean = false,
+    val inputPrompt: String? = null
 )
 
 /** Проверка ответов на задания. Не зависит от Android — легко тестируется. */
 object ExerciseChecker {
 
-    fun check(exercise: Exercise, answer: String): CheckResult {
+    fun check(exercise: Exercise, answer: String, userInput: String? = null): CheckResult {
         if (answer.isBlank()) {
             return CheckResult(false, "Сначала введите ответ")
         }
         return when (exercise.type) {
-            ExerciseType.CODE_OUTPUT -> checkCodeOutput(exercise, answer)
+            ExerciseType.CODE_OUTPUT -> checkCodeOutput(exercise, answer, userInput)
             ExerciseType.FILL_BLANK -> checkFillBlank(exercise, answer)
             ExerciseType.MULTIPLE_CHOICE -> checkMultipleChoice(exercise, answer)
             ExerciseType.DEBUG_CODE -> checkDebugCode(exercise, answer)
         }
     }
 
-    private fun checkCodeOutput(exercise: Exercise, code: String): CheckResult {
+    private fun checkCodeOutput(exercise: Exercise, code: String, userInput: String?): CheckResult {
         if (normalize(code) == normalize(exercise.correctAnswer)) {
             return CheckResult(true, "Правильно! Код даёт ожидаемый результат.")
         }
         val expected = exercise.expectedOutput.trim()
-        val actual = PythonMini.run(code)?.trim()
+        val runResult = PythonMini.run(code, userInput)
+
+        // Если код требует ввод, а его нет — просим ввести
+        if (runResult.needsInput) {
+            return CheckResult(
+                false,
+                "Программа ждёт ввод. Введите значение и нажмите «Проверить» снова.",
+                needsInput = true,
+                inputPrompt = runResult.inputPrompt
+            )
+        }
+
+        val actual = runResult.output?.trim()
         if (actual != null && actual == expected) {
             return CheckResult(true, "Правильно! Вывод программы: $actual")
         }
         val message = if (actual != null) {
             "Ожидался вывод:\n$expected\n\nВаш вывод:\n${actual.ifEmpty { "(пусто)" }}"
+        } else if (runResult.error != null) {
+            "Ошибка выполнения: ${runResult.error}"
         } else {
             "Результат не совпал с ожидаемым. Ожидается вывод:\n$expected"
         }

@@ -2,6 +2,8 @@ package com.pylearn.app.ui.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pylearn.app.data.entity.Achievement
+import com.pylearn.app.data.entity.achievementIds
 import com.pylearn.app.data.entity.completedExerciseIds
 import com.pylearn.app.data.entity.completedLessonIds
 import com.pylearn.app.data.entity.testScoreMap
@@ -25,11 +27,13 @@ class ProfileViewModel @Inject constructor(
         userProgressRepository.getProgress()
     ) { topics, progress ->
         val scores = progress?.testScoreMap() ?: emptyMap()
+        val earnedIds = progress?.achievementIds() ?: emptyList()
         UiState(
             totalXp = progress?.totalXp ?: 0,
             currentStreak = progress?.currentStreak ?: 0,
             completedLessons = progress?.completedLessonIds()?.size ?: 0,
             completedExercises = progress?.completedExerciseIds()?.size ?: 0,
+            achievements = Achievement.entries.map { AchievementItem(it, it.id in earnedIds) },
             topicProgress = topics.map { topic ->
                 val score = scores[topic.id] ?: 0
                 TopicProgress(topic.title, score, score >= PASS_SCORE, scores.containsKey(topic.id))
@@ -42,8 +46,11 @@ class ProfileViewModel @Inject constructor(
         val currentStreak: Int = 0,
         val completedLessons: Int = 0,
         val completedExercises: Int = 0,
+        val achievements: List<AchievementItem> = emptyList(),
         val topicProgress: List<TopicProgress> = emptyList()
     )
+
+    data class AchievementItem(val achievement: Achievement, val earned: Boolean)
 
     data class TopicProgress(
         val topicName: String,

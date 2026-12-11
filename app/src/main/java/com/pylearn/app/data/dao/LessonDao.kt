@@ -30,6 +30,9 @@ interface LessonDao {
     @Query("UPDATE lessons SET isUnlocked = 1 WHERE id = :id")
     suspend fun unlockLesson(id: Int)
 
+    @Query("SELECT COUNT(*) FROM lessons")
+    suspend fun count(): Int
+
     @Query("DELETE FROM lessons")
     suspend fun deleteAll()
 }

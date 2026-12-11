@@ -31,8 +31,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +57,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.pylearn.app.data.entity.Exercise
 import com.pylearn.app.data.entity.ExerciseType
@@ -72,6 +76,9 @@ import com.pylearn.app.ui.theme.Marker
 import com.pylearn.app.ui.theme.PaperWhite
 import com.pylearn.app.ui.theme.Pass
 import com.pylearn.app.ui.theme.PassSoft
+import com.pylearn.app.assistant.HintLadder
+import com.pylearn.app.assistant.OneTimeHint
+import com.pylearn.app.assistant.rememberOnboardingPrefs
 import com.pylearn.app.ui.theme.PyBlue
 import com.pylearn.app.ui.theme.PyBlueSoft
 import com.pylearn.app.ui.theme.Miss
@@ -83,10 +90,17 @@ fun ExerciseScreen(
     viewModel: ExerciseViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var showHint by remember { mutableStateOf(false) }
     val exercise = uiState.exercise
     val result = uiState.result
     val isSolved = uiState.isCompleted || result?.isCorrect == true
+
+    var inputDialogOpen by remember { mutableStateOf(false) }
+    var inputValue by remember { mutableStateOf("") }
+
+    // Показываем диалог ввода, когда программа ждёт input()
+    if (result?.needsInput == true && !isSolved) {
+        inputDialogOpen = true
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -127,6 +141,11 @@ fun ExerciseScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
+                OneTimeHint(
+                    prefs = rememberOnboardingPrefs(),
+                    key = "hint_exercise",
+                    text = "Напишите ответ и нажмите «Проверить». Не получается — откройте подсказку: она раскрывается по шагам."
+                )
                 val (prose, codePart) = splitQuestion(exercise.question)
                 Text(text = prose, style = MaterialTheme.typography.titleLarge)
                 if (codePart != null) CodeBlock(code = codePart)
@@ -138,12 +157,9 @@ fun ExerciseScreen(
                     enabled = !uiState.isCompleted
                 )
 
-                if (exercise.hint.isNotBlank() && !isSolved) {
-                    HintBlock(
-                        hint = exercise.hint,
-                        expanded = showHint,
-                        onToggle = { showHint = !showHint }
-                    )
+                if (!isSolved) {
+                    val hintLevels = remember(exercise.id) { viewModel.hintLevels(exercise) }
+                    HintLadder(levels = hintLevels)
                 }
 
                 if (isSolved && exercise.explanation.isNotBlank()) {
@@ -162,6 +178,20 @@ fun ExerciseScreen(
             }
         }
     }
+
+    // Диалог ввода для input()
+    if (inputDialogOpen) {
+        InputDialog(
+            prompt = result?.inputPrompt ?: "Ввод:",
+            onConfirm = { value ->
+                inputValue = value
+                viewModel.submitInput(value)
+                inputDialogOpen = false
+            },
+            onDismiss = { inputDialogOpen = false },
+            initialValue = inputValue
+        )
+    }
 }
 
 /** Первая часть вопроса — текст, всё после пустой строки — код. */
@@ -176,48 +206,6 @@ private fun typeLabel(type: ExerciseType): String = when (type) {
     ExerciseType.FILL_BLANK -> "Заполните пропуск"
     ExerciseType.MULTIPLE_CHOICE -> "Выберите ответ"
     ExerciseType.DEBUG_CODE -> "Исправьте ошибку"
-}
-
-@Composable
-private fun HintBlock(hint: String, expanded: Boolean, onToggle: () -> Unit) {
-    Column(modifier = Modifier.animateContentSize(tween(200))) {
-        Row(
-            modifier = Modifier
-                .clip(MaterialTheme.shapes.small)
-                .clickable { onToggle() }
-                .padding(vertical = 8.dp, horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(Icons.Default.Lightbulb, contentDescription = null, tint = InkSoft, modifier = Modifier.size(20.dp))
-            Text(text = "Подсказка", style = MaterialTheme.typography.titleSmall, color = InkSoft)
-            Icon(
-                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
-                tint = InkSoft,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        if (expanded) {
-            Row(
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .height(IntrinsicSize.Min)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .background(Marker)
-                )
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 12.dp)
-                )
-            }
-        }
-    }
 }
 
 /** Нижняя панель: кнопка проверки и результат. Цвет панели сообщает итог. */
@@ -516,4 +504,45 @@ fun MultipleChoiceInput(
             }
         }
     }
+}
+
+/** Диалог ввода для функции input() */
+@Composable
+fun InputDialog(
+    prompt: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    initialValue: String = ""
+) {
+    var text by remember { mutableStateOf(initialValue) }
+    var isFirstRender by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Программа ждёт ввод") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                Text(text = prompt, style = MaterialTheme.typography.bodyMedium, color = InkSoft)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Ваш ввод") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    textStyle = CodeTextStyle
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(text) }) {
+                Text("OK")
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text("Отмена")
+            }
+        }
+    )
 }

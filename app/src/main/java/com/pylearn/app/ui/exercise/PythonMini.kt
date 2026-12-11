@@ -9,10 +9,22 @@ package com.pylearn.app.ui.exercise
  */
 object PythonMini {
 
-    fun run(code: String, input: String = "Alex"): String? {
+    /** Результат выполнения: вывод или ошибка */
+    data class RunResult(
+        val output: String?,
+        val error: String? = null,
+        val needsInput: Boolean = false,
+        val inputPrompt: String? = null
+    )
+
+    /** Запускает код с заданным вводом. Если в коде есть input() и input не передан — возвращает needsInput=true */
+    fun run(code: String, input: String? = null): RunResult {
         return try {
             val vars = mutableMapOf<String, Any>()
             val out = StringBuilder()
+            var inputUsed = false
+            var inputPrompt: String? = null
+
             for (rawLine in code.lines()) {
                 val line = rawLine.trim()
                 if (line.isEmpty() || line.startsWith("#")) continue
@@ -27,20 +39,56 @@ object PythonMini {
                         val name = line.substring(0, idx).trim()
                         vars[name] = eval(line.substring(idx + 1), vars, input)
                     }
-                    else -> return null
+                    else -> return RunResult(null, "Unsupported: $line", false, null)
                 }
             }
-            out.toString().trimEnd()
+            RunResult(out.toString().trimEnd())
+        } catch (e: IllegalStateException) {
+            if (e.message == "INPUT_NEEDED") {
+                // Код требует ввод, но он не предоставлен
+                RunResult(
+                    output = null,
+                    error = null,
+                    needsInput = true,
+                    inputPrompt = extractInputPrompt(code)
+                )
+            } else {
+                RunResult(null, e.message, false, null)
+            }
         } catch (e: Exception) {
-            null
+            RunResult(null, e.message, false, null)
         }
+    }
+
+    /** Проверяет, требует ли код ввод от пользователя */
+    fun needsInput(code: String): Boolean {
+        return code.lines().any { it.trim().contains("input(") }
+    }
+
+    /** Извлекает промпт из первого вызова input() */
+    fun extractInputPrompt(code: String): String? {
+        for (line in code.lines()) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("input(") && trimmed.endsWith(")")) {
+                val inner = trimmed.substring(6, trimmed.length - 1)
+                if (inner.isNotBlank()) {
+                    val parts = splitTopLevel(inner, ',')
+                    if (parts.isNotEmpty()) {
+                        val prompt = parts[0].trim()
+                        return unescape(prompt.trim('"', '\''))
+                    }
+                }
+                return "Ввод:"
+            }
+        }
+        return null
     }
 
     private val ASSIGN = Regex("^[A-Za-z_][A-Za-z_0-9]*\\s*=(?!=).+$")
 
     private fun show(v: Any): String = v.toString()
 
-    private fun eval(expr: String, vars: Map<String, Any>, input: String): Any {
+    private fun eval(expr: String, vars: Map<String, Any>, input: String?): Any {
         val s = expr.trim()
         require(s.isNotEmpty())
 
@@ -54,7 +102,7 @@ object PythonMini {
         return evalAtom(s, vars, input)
     }
 
-    private fun evalAtom(expr: String, vars: Map<String, Any>, input: String): Any {
+    private fun evalAtom(expr: String, vars: Map<String, Any>, input: String?): Any {
         val s = expr.trim()
         return when {
             s.length >= 3 && (s.startsWith("f\"") || s.startsWith("f'")) && s.last() == s[1] ->
@@ -63,7 +111,12 @@ object PythonMini {
                 unescape(s.substring(1, s.length - 1))
             s.toIntOrNull() != null -> s.toInt()
             s.toDoubleOrNull() != null -> s.toDouble()
-            s.startsWith("input(") && s.endsWith(")") -> input
+            s.startsWith("input(") && s.endsWith(")") -> {
+                if (input == null) {
+                    throw IllegalStateException("INPUT_NEEDED")
+                }
+                input
+            }
             s.startsWith("int(") && s.endsWith(")") -> {
                 val v = eval(s.substring(4, s.length - 1), vars, input)
                 if (v is Int) v else v.toString().trim().toInt()
@@ -77,7 +130,7 @@ object PythonMini {
 
     private val IDENT = Regex("^[A-Za-z_][A-Za-z_0-9]*$")
 
-    private fun formatString(template: String, vars: Map<String, Any>, input: String): String {
+    private fun formatString(template: String, vars: Map<String, Any>, input: String?): String {
         val sb = StringBuilder()
         var i = 0
         while (i < template.length) {

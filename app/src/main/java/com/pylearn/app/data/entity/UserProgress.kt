@@ -36,6 +36,7 @@ private fun parseIntList(value: String, default: List<Int>): List<Int> =
 
 fun UserProgress.completedLessonIds(): List<Int> = parseIntList(completedLessons, emptyList())
 fun UserProgress.completedExerciseIds(): List<Int> = parseIntList(completedExercises, emptyList())
+fun UserProgress.achievementIds(): List<Int> = parseIntList(achievements, emptyList())
 fun UserProgress.unlockedTopicIds(): List<Int> = parseIntList(unlockedTopics, listOf(1))
 
 fun UserProgress.testScoreMap(): Map<Int, Int> =

@@ -3,6 +3,8 @@ package com.pylearn.app.ui.exercise
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pylearn.app.assistant.AssistantProvider
+import com.pylearn.app.assistant.ExerciseHints
 import com.pylearn.app.data.entity.Exercise
 import com.pylearn.app.data.entity.completedExerciseIds
 import com.pylearn.app.data.repository.ExerciseRepository
@@ -19,6 +21,7 @@ import javax.inject.Inject
 class ExerciseViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
     private val userProgressRepository: UserProgressRepository,
+    private val assistantProvider: AssistantProvider,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -55,14 +58,31 @@ class ExerciseViewModel @Inject constructor(
     fun checkAnswer() {
         val state = _uiState.value
         val exercise = state.exercise ?: return
-        val result = ExerciseChecker.check(exercise, state.userCode)
-        _uiState.update { it.copy(result = result) }
+        val result = ExerciseChecker.check(exercise, state.userCode, state.pendingInput)
+        _uiState.update { it.copy(result = result, pendingInput = null) }
         if (result.isCorrect && !state.isCompleted) {
             viewModelScope.launch {
                 userProgressRepository.completeExercise(exercise.id, exercise.xpReward)
             }
         }
     }
+
+    /** Отправка ввода пользователя, когда программа ждёт input() */
+    fun submitInput(input: String) {
+        val state = _uiState.value
+        val exercise = state.exercise ?: return
+        val result = ExerciseChecker.check(exercise, state.userCode, input)
+        _uiState.update { it.copy(result = result, pendingInput = null) }
+        if (result.isCorrect && !state.isCompleted) {
+            viewModelScope.launch {
+                userProgressRepository.completeExercise(exercise.id, exercise.xpReward)
+            }
+        }
+    }
+
+    /** Три уровня подсказки: тема → авторская подсказка → почти ответ. Работает офлайн. */
+    fun hintLevels(exercise: Exercise): List<String> =
+        ExerciseHints.build(exercise, assistantProvider.assistant)
 
     fun dismissResult() {
         _uiState.update { it.copy(result = null) }
@@ -72,6 +92,7 @@ class ExerciseViewModel @Inject constructor(
         val exercise: Exercise? = null,
         val isCompleted: Boolean = false,
         val userCode: String = "",
-        val result: CheckResult? = null
+        val result: CheckResult? = null,
+        val pendingInput: String? = null  // Ввод, который ждёт отправки при повторной проверке
     )
 }
